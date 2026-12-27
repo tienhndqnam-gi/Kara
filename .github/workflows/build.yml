@@ -7,12 +7,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Giai nen ma nguon
+        run: |
+          ls -la
+          unzip -q src.zip -d proj
+          ls -la proj proj/app
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
-      - run: gradle assembleRelease --no-daemon
+      - run: gradle -p proj assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: Tien_Vu_Kara-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: proj/app/build/outputs/apk/release/*.apk
