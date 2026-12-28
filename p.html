@@ -12,6 +12,7 @@ form{display:flex;gap:8px}
 input{flex:1;min-width:0;background:#0c0f33;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:17px;color:#fff}
 button{font:inherit;color:inherit;border:0}
 .go{background:var(--blue);border-radius:12px;padding:0 18px;font-weight:700}
+#mic{padding:0 14px;font-size:20px}#mic.rec{background:#d33;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.55}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .chip{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:7px 14px;font-size:15px}
 .it{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;align-items:center}
@@ -33,7 +34,7 @@ nav button{flex:1;padding:14px;background:none;font-size:16px;font-weight:600;co
 <header><img src="logo.svg" alt=""><b id="venue">Tiên_Vũ_Kara</b></header>
 <main>
  <section id="vSearch">
-  <form id="f"><input id="q" type="search" placeholder="Tên bài hát / ca sĩ..." autocomplete="off" enterkeyhint="search"><button class="go">Tìm</button></form>
+  <form id="f"><input id="q" type="search" placeholder="Tên bài hát / ca sĩ..." autocomplete="off" enterkeyhint="search"><button type="button" id="mic" class="go" aria-label="Tìm bằng giọng nói">🎤</button><button class="go">Tìm</button></form>
   <div class="chips" id="chips"></div><div id="res"></div>
  </section>
  <section id="vQueue" class="hide"><div id="now"></div><div id="que"></div></section>
@@ -64,7 +65,7 @@ function relayStart(){
 let lastSeen=0;
 function draw(){$("#venue").textContent=S.venue||"Tiên_Vũ_Kara";$("#cnt").textContent=(S.queue||[]).length+(S.cur?1:0);drawQue();if(items.length)drawRes();
   $("#stale").classList.toggle("hide",!(ROOM&&S.stale))}
-let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>t.classList.add("hide"),2500)}
+let tt;function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>t.classList.add("hide"),ms||2500)}
 async function cmd(name,extra){
   if(ROOM){const j=await rpc(Object.assign({name},extra||{}));if(!j.ok)toast(j.err||"Không thực hiện được");else if(name==="add"&&extra&&extra.item&&!inQ(extra.item.id)){S.queue.push(extra.item);draw()}return j}
   try{const r=await fetch("/api/cmd",{method:"POST",body:JSON.stringify(Object.assign({name},extra||{}))});const j=await r.json();if(!j.ok)toast(j.err||"Không thực hiện được");await poll();return j}
@@ -82,6 +83,18 @@ async function search(q){
     items=j.items;if(!items.length)$("#res").innerHTML=`<div class="msg">Không có kết quả.</div>`;else drawRes()}
   catch(e){$("#res").innerHTML=`<div class="msg">Không kết nối được TV</div>`}
 }
+/* tìm bằng giọng nói (Chrome/Safari trên điện thoại; cần https, tức là mở bằng mã QR 4G) */
+let rec=null;
+$("#mic").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("Trình duyệt này chưa hỗ trợ nói. Hãy bấm biểu tượng micro trên bàn phím điện thoại.",5000);return}
+  if(!window.isSecureContext){toast("Tìm bằng giọng nói cần mở trang bằng mã QR 4G (https). Hoặc bấm micro trên bàn phím.",6000);return}
+  if(rec){try{rec.stop()}catch(e){}return}
+  const r=new SR();rec=r;r.lang="vi-VN";r.interimResults=true;r.maxAlternatives=1;const b=$("#mic");b.classList.add("rec");toast("Đang nghe... hãy nói tên bài hát",3000);
+  r.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$("#q").value=t;if(e.results[e.results.length-1].isFinal){try{r.stop()}catch(x){}search(t)}};
+  r.onerror=e=>{toast(e.error==="not-allowed"||e.error==="service-not-allowed"?"Hãy cho phép trình duyệt dùng micro rồi thử lại":e.error==="no-speech"?"Chưa nghe thấy gì, thử lại":"Không nghe được ("+e.error+")",4000)};
+  r.onend=()=>{rec=null;b.classList.remove("rec")};
+  try{r.start()}catch(e){rec=null;b.classList.remove("rec")}};
 $("#f").onsubmit=e=>{e.preventDefault();search($("#q").value);$("#q").blur()};
 ["Nhạc trẻ","Bolero","Nhạc vàng","Nhạc Trịnh","Song ca","Nhạc thiếu nhi","Nhạc Hoa"].forEach(c=>{const b=document.createElement("button");b.className="chip";b.textContent=c;b.onclick=()=>{$("#q").value=c;search(c)};$("#chips").appendChild(b)});
 $("#res").onclick=async e=>{const b=e.target.closest("[data-i]");if(!b)return;const it=items[+b.dataset.i];if(inQ(it.id)){toast("Bài này đã được chọn");return}
